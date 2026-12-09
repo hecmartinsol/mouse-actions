@@ -13,7 +13,9 @@ use crate::binding::Binding;
 use crate::compare_angles::compare_angles_with_offset;
 use crate::config::Config;
 use crate::event;
-use crate::event::{edges_are_equals, modifiers_are_equals, ClickEvent};
+use crate::event::{edges_are_equals, modifiers_are_equals, ClickEvent, Point};
+use crate::overlay;
+use crate::overlay::logic::{binding_label, feedback_for};
 use crate::grab::normalize_points;
 use crate::record::reduce_shape_precision;
 
@@ -221,6 +223,7 @@ pub fn process_event(config: Arc<Mutex<Config>>, event: ClickEvent, _args: Arc<A
     let config_lock = config.lock().unwrap();
     let config = config_lock.deref();
     let candidates = find_candidates(config, &event);
+    let mut executed: Option<String> = None;
     trace!("event={:?}", event);
     // trace!("candidates={:?}", candidates);
 
@@ -232,6 +235,7 @@ pub fn process_event(config: Arc<Mutex<Config>>, event: ClickEvent, _args: Arc<A
                 && binding.event.event_type == event::EventType::Click
                 && binding.event.shapes_angles.is_empty())
             {
+                executed = Some(binding_label(&binding.comment, &binding.cmd));
                 process_cmd(binding.cmd.clone());
             }
         } else if event.event_type == event::EventType::Release
@@ -249,6 +253,11 @@ pub fn process_event(config: Arc<Mutex<Config>>, event: ClickEvent, _args: Arc<A
                 .map_err(|err| error!("simulate err: {:?}", err))
                 .ok();
         }
+    }
+    if event.event_type == event::EventType::Release && event.button == config.shape_button {
+        let shape: &[Point] = event.shapes_xy.first().map(|s| &s[..]).unwrap_or(&[]);
+        let at = shape.last().copied().unwrap_or(Point { x: 0, y: 0 });
+        overlay::send(overlay::Msg::End(feedback_for(shape, executed, &config.overlay), at));
     }
     trace!("propagate = {propagate}");
     if !propagate {

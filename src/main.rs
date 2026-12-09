@@ -12,6 +12,7 @@ pub mod process_event;
 pub mod record;
 pub mod single_instance;
 pub mod trace_svg;
+pub mod overlay;
 pub mod tray;
 
 fn main() {

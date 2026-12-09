@@ -12,7 +12,7 @@ use crate::event::{
     ButtonState, ClickEvent, Edge, KeyboardModifier, KeyboardState, MouseButton, Point,
     PointHistory, PointHistoryArcMutex,
 };
-use crate::{event, listen, points_to_angles, trace_svg};
+use crate::{event, listen, overlay, points_to_angles, trace_svg};
 
 pub struct GrabContext {
     pub point_history: PointHistoryArcMutex,
@@ -83,12 +83,20 @@ pub fn grab_event_fn(
                 last_point.lock().unwrap().set(x as i32, y as i32);
             }
             if let ButtonState::Pressed(pressed_btn) = *button_state.lock().unwrap() {
-                if config.lock().unwrap().shape_button.to_rdev_event() == pressed_btn {
+                let (is_shape_btn, trail) = {
+                    let config = config.lock().unwrap();
+                    (config.shape_button.to_rdev_event() == pressed_btn, config.overlay.trail)
+                };
+                if is_shape_btn {
+                    let point = *last_point.lock().unwrap();
                     let mut histo = point_history.lock().unwrap();
                     if !histo.is_full() {
-                        histo.push(*last_point.lock().unwrap());
+                        histo.push(point);
                     } else {
                         trace!("point_history is full !")
+                    }
+                    if trail {
+                        overlay::send(overlay::Msg::Move(point));
                     }
                 }
             }
@@ -107,6 +115,9 @@ pub fn grab_event_fn(
                 shapes_xy: vec![],
             };
             if config.lock().unwrap().shape_button.to_rdev_event() == pressed_btn {
+                if config.lock().unwrap().overlay.trail {
+                    overlay::send(overlay::Msg::Begin(last_point_clone));
+                }
                 let mut histo = point_history.lock().unwrap();
                 if !histo.is_full() {
                     histo.push(last_point_clone);
@@ -262,6 +273,7 @@ mod tests {
             config: Arc::new(Mutex::new(Config {
                 shape_button: MouseButton::Right,
                 bindings: vec![],
+                overlay: Default::default(),
             })),
             last_point: Arc::new(Mutex::new(Point { x: 10, y: 10 })),
             args: Arc::new(Args::parse_from(["mouse-actions", "--no-listen"])),

@@ -52,7 +52,14 @@ export type BindingType = {
   event: EventType;
 };
 
+export type OverlayConfigType = {
+  trail: boolean;
+  popup: boolean;
+  notify_unrecognized: boolean;
+};
+
 export type ConfigType = {
   shape_button: ButtonType;
   bindings: BindingType[];
+  overlay?: OverlayConfigType;
 };

@@ -204,6 +204,26 @@ The config file default path is `~/.config/mouse-actions.json`
         * `shapes_xy`: the shapes, array of arrays of coordinates. The best
           shape match will be used.
 
+### Gesture overlay (Linux X11)
+
+While the shape button is pressed, a trail follows the pointer; when it is released, a
+small popup near the cursor shows the executed gesture (its `comment`, or its command
+when the comment is empty), or "Gesto no reconocido" when the shape matches nothing
+(the trail turns red). Plain clicks show nothing. It needs a compositor (ARGB visual)
+and is disabled on Wayland. Every option defaults to `true`:
+
+```json
+{
+  "shape_button": "Right",
+  "bindings": [],
+  "overlay": {
+    "trail": true,
+    "popup": true,
+    "notify_unrecognized": false
+  }
+}
+```
+
 ## CLI usage
 
 ```

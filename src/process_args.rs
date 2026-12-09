@@ -13,7 +13,7 @@ use rdev::GrabError;
 use crate::args::{Args, MouseActionsCommands};
 use crate::config::{get_config_from_args, IS_WAYLAND};
 use crate::single_instance::get_instance;
-use crate::{config, grab, process_event, record, single_instance, tray};
+use crate::{config, grab, overlay, process_event, record, single_instance, tray};
 
 #[cfg(target_os = "linux")]
 static DEV_PATH: &str = "/dev/input";
@@ -96,6 +96,9 @@ pub fn start(args: &Arc<Args>) -> Result<(), GrabError> {
     let paused = Arc::new(AtomicBool::new(false));
     if !args.no_tray {
         tray::spawn_tray(paused.clone(), config::get_config_path(&args.config_path));
+    }
+    if !*IS_WAYLAND {
+        overlay::spawn();
     }
     grab::start_grab_binding(args.clone(), config, paused, process_event::process_event)
 }

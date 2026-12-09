@@ -26,6 +26,9 @@ use crate::points_to_angles::points_to_angles;
 pub struct Config {
     pub shape_button: MouseButton,
     pub bindings: Vec<Binding>,
+    /// trail + popup feedback (optional section, defaults to all enabled)
+    #[serde(default)]
+    pub overlay: crate::overlay::logic::OverlayConfig,
 }
 
 pub fn load(file_path: &str) -> Config {
@@ -148,6 +151,7 @@ pub fn init_config_file_if_not_exists(config_path: &Path) {
         let empty_config = Config {
             shape_button: MouseButton::Right,
             bindings: vec![],
+            overlay: Default::default(),
         };
         let serialized = serde_json::to_string_pretty(&empty_config).unwrap();
 
@@ -227,6 +231,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn config_without_overlay_section_gets_defaults() {
+        let config = load_from_str(r#"{"shape_button": "Right", "bindings": []}"#);
+        assert_eq!(config.overlay, crate::overlay::logic::OverlayConfig::default());
+    }
+
+    #[test]
+    fn overlay_section_can_disable_unrecognized_popup() {
+        let config = load_from_str(
+            r#"{"shape_button": "Right", "bindings": [], "overlay": {"notify_unrecognized": false}}"#,
+        );
+        assert!(config.overlay.trail);
+        assert!(config.overlay.popup);
+        assert!(!config.overlay.notify_unrecognized);
+    }
+
+    #[test]
     fn test_json_serialize() {
         let config = Config {
             shape_button: MouseButton::Right,
@@ -243,6 +263,7 @@ mod tests {
                 cmd_str: String::from("xlogo"),
                 comment: String::new(),
             }],
+            overlay: Default::default(),
         };
 
         let serialized = serde_json::to_string_pretty(&config).unwrap();
@@ -264,7 +285,12 @@ mod tests {
       },
       "cmd_str": "xlogo"
     }
-  ]
+  ],
+  "overlay": {
+    "trail": true,
+    "popup": true,
+    "notify_unrecognized": true
+  }
 }"#;
         println!("serialized = {}", serialized);
         assert_eq!(

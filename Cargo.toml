@@ -26,6 +26,11 @@ rustix = { version = "0.37.25", features = ["process"] }
 users = "0.11.0"
 fancy-regex = "0.11.0"
 ksni = { version = "0.3.8", default-features = false, features = ["blocking", "async-io"] }
+x11rb = { version = "0.13", features = ["xfixes", "shape"] }
+# same gtk-rs generation as tauri 1 (config-editor) to avoid duplicated -sys `links`
+cairo-rs = { version = "0.15", default-features = false }
+pango = "0.15"
+pangocairo = "0.15"
 
 [build-dependencies]
 vergen = { version = "8.1.1", features = ["build", "git", "gitcl", "cargo"] }

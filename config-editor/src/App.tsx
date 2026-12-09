@@ -83,6 +83,7 @@ export default function App() {
           (b) => b.uid === binding.uid
         );
         const newConfig: ConfigType = {
+          ...prevConfig,
           shape_button: prevConfig?.shape_button || "Right",
           bindings: [...(prevConfig?.bindings || [])],
         };
@@ -103,6 +104,7 @@ export default function App() {
         );
 
         const newConfig: ConfigType = {
+          ...prevConfig,
           shape_button: prevConfig?.shape_button || "Right",
           bindings: [...(prevConfig?.bindings || [])],
         };
@@ -126,6 +128,7 @@ export default function App() {
 
   const setShapeButton = (shape_button: ButtonType) => {
     setConfig((prevConfig) => ({
+      ...prevConfig,
       bindings: [...(prevConfig?.bindings || [])],
       shape_button,
     }));
