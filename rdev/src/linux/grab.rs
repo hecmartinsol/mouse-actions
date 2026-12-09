@@ -349,6 +349,21 @@ where
     Ok(())
 }
 
+/// Call `f` again while it fails with `ErrorKind::Interrupted` (EINTR).
+pub(crate) fn retry_on_interrupt<T, F>(mut f: F) -> io::Result<T>
+where
+    F: FnMut() -> io::Result<T>,
+{
+    loop {
+        match f() {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
+                trace!("interrupted system call, retrying");
+            }
+            other => return other,
+        }
+    }
+}
+
 pub fn filter_map_events<F>(mut func: F) -> io::Result<()>
 where
     F: FnMut(InputEvent) -> (Option<InputEvent>, GrabStatus),
@@ -369,7 +384,8 @@ where
         let mut epoll_buffer = [epoll::Event::new(epoll::Events::empty(), 0); 4];
         let mut inotify_buffer = vec![0_u8; 4096];
         'event_loop: loop {
-            let num_events = epoll::wait(epoll_fd, -1, &mut epoll_buffer)?;
+            // EINTR (signal during suspend / VT switch) must not kill the grab loop
+            let num_events = retry_on_interrupt(|| epoll::wait(epoll_fd, -1, &mut epoll_buffer))?;
 
             //map and simulate events, dealing with
             'events: for event in &epoll_buffer[0..num_events] {
@@ -552,4 +568,50 @@ fn setup_inotify(epoll_fd: RawFd, devices: &[Device]) -> io::Result<Inotify> {
     let epoll_event = epoll::Event::new(EPOLLIN, INOTIFY_DATA);
     epoll::ctl(epoll_fd, EPOLL_CTL_ADD, inotify.as_raw_fd(), epoll_event)?;
     Ok(inotify)
+}
+
+#[cfg(test)]
+mod retry_on_interrupt_tests {
+    use super::retry_on_interrupt;
+    use std::io;
+
+    #[test]
+    fn retries_while_interrupted_then_returns_value() {
+        let mut calls = 0;
+        let res = retry_on_interrupt(|| {
+            calls += 1;
+            if calls < 3 {
+                Err(io::Error::from(io::ErrorKind::Interrupted))
+            } else {
+                Ok(7)
+            }
+        });
+        assert_eq!(res.unwrap(), 7);
+        assert_eq!(calls, 3);
+    }
+
+    #[test]
+    fn propagates_other_errors() {
+        let mut calls = 0;
+        let res: io::Result<usize> = retry_on_interrupt(|| {
+            calls += 1;
+            Err(io::Error::from(io::ErrorKind::PermissionDenied))
+        });
+        assert_eq!(res.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn eintr_os_error_is_retried() {
+        let mut calls = 0;
+        let res = retry_on_interrupt(|| {
+            calls += 1;
+            if calls == 1 {
+                Err(io::Error::from_raw_os_error(4)) // EINTR, as seen in prod log
+            } else {
+                Ok(1)
+            }
+        });
+        assert_eq!(res.unwrap(), 1);
+    }
 }
